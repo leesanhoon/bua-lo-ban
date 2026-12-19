@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bùa Lỗ Ban — Game kinh dị Việt Nam</title>
+<meta name="description" content="Game kinh dị giải đố 2D: đêm rằm tháng Bảy, về ngôi nhà rường của bà, tìm và hoá giải bảy lá bùa Lỗ Ban.">
+<meta property="og:title" content="Bùa Lỗ Ban — Game kinh dị Việt Nam">
+<meta property="og:description" content="Đêm rằm tháng Bảy. Ngôi nhà rường. Bảy lá bùa của người thợ mộc.">
+<meta property="og:image" content="https://bualoban.tanninh.id.vn/img/cover.webp">
+<link rel="icon" href="img/favicon.png">
+<script>if(location.protocol==='http:'&&location.hostname==='bualoban.tanninh.id.vn')location.replace('https://'+location.host+location.pathname+location.search+location.hash)</script>
+<link rel="preload" href="fonts/be-vietnam-pro-vietnamese-600.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="fonts/fonts.css?v=__V__">
+<link rel="stylesheet" href="style.css?v=__V__">
+</head>
+<body data-scene="title">
+<div id="stage">
+  <canvas id="cv"></canvas>
+
+  <div id="title">
+    <div class="logo"><small>Chương 1 · Món đầu tiên</small><h1>Bùa Lỗ Ban</h1><p>Game kinh dị giải đố. Đêm rằm tháng Bảy, một ngôi nhà rường, bảy lá bùa của người thợ mộc.</p></div>
+    <div class="tbtns">
+      <button id="bCont" class="btn">Chơi tiếp</button>
+      <button id="bNew" class="btn primary">Bắt đầu</button>
+    </div>
+    <div class="twarn">Nên đeo tai nghe, chơi trong phòng tối · Truyện hư cấu</div>
+  </div>
+
+  <div id="cine"></div>
+  <div id="roomName"></div>
+  <div id="hint"></div>
+
+  <div id="hud">
+    <div id="inv"></div>
+    <button id="btnMenu" class="ibtn" aria-label="Menu">☰</button>
+  </div>
+
+  <div id="dlg"><div id="dlgWho"></div><div id="dlgText"></div><div class="more">▼</div></div>
+
+  <div id="reader" class="modal"><div class="mbox">
+    <div id="readerBody"></div>
+    <div id="readerNav"><button id="rPrev" class="btn">◀ Trang trước</button><button id="rNext" class="btn">Trang sau ▶</button></div>
+    <button id="rClose" class="btn close">Đóng</button>
+  </div></div>
+
+  <div id="lock" class="modal"><div class="mbox">
+    <h2>Ổ khoá rương</h2><p class="sub">Bốn vòng chữ. Chữ khắc giống chữ trên cây thước.</p>
+    <div id="wheels"></div>
+    <div class="row"><button id="lockX" class="btn">Thôi</button><button id="lockOk" class="btn primary">Mở</button></div>
+  </div></div>
+
+  <div id="beam" class="modal"><div class="mbox">
+    <h2>Cột cái</h2><p class="sub">Tám vết khắc, đếm từ chân cột (trái) lên. Ấn vào vết nào?</p>
+    <div class="beamwood"><div id="notches"></div></div>
+    <div class="row"><button id="beamX" class="btn">Thôi</button></div>
+  </div></div>
+
+  <div id="menu" class="modal"><div class="mbox small">
+    <h2>Tạm dừng</h2>
+    <button id="mResume" class="btn primary">Chơi tiếp</button>
+    <button id="mute" class="btn">Âm thanh: bật</button>
+    <button id="mTitle" class="btn">Về màn hình chính (đã tự lưu)</button>
+    <p class="sub">Phím: chuột để đi và xem · Space giữ để thấy chỗ xem được · E xem vật gần nhất · M tắt tiếng · Esc menu</p>
+  </div></div>
+
+  <div id="endCard" class="modal"><div class="mbox">
+    <small>Hết chương 1</small><h2>Còn sáu.</h2>
+    <p>Thầy Sáu đã yểm bảy món trong ngôi nhà này. Minh mới tìm được một.</p>
+    <p class="sub" id="endStats"></p>
+    <p class="sub">Chương 2 đang được viết.</p>
+    <button id="endTitle" class="btn primary">Về màn hình chính</button>
+  </div></div>
+</div>
+<script src="audio.js?v=__V__"></script>
+<script src="data.js?v=__V__"></script>
+<script src="game.js?v=__V__"></script>
+</body>
+</html>
