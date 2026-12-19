@@ -8,7 +8,7 @@ const exe = require('child_process').execSync('ls -d ~/.cache/ms-playwright/chro
 (async () => {
   const b = await chromium.launch({ executablePath: exe, args: ['--no-sandbox'] });
   const p = await b.newPage({ viewport: { width: 1920, height: 1080 } });
-  const errs = []; p.on('pageerror', (e) => errs.push(e.message)); p.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
+  const errs = []; p.on('pageerror', (e) => errs.push(e.message)); p.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); }); p.on('response', (r) => { if (r.status() >= 400) errs.push(r.status() + ' ' + r.url()); });
   await p.goto(url); await p.waitForTimeout(1500);
   await p.screenshot({ path: out + '/01-title.png' });
   const steps = [
@@ -40,7 +40,12 @@ const exe = require('child_process').execSync('ls -d ~/.cache/ms-playwright/chro
   await p.screenshot({ path: out + '/07-end.png' });
   console.log('END OK. flags=', await p.evaluate(() => Object.keys(game.state.flags).length));
   console.log('ERRORS:', errs.length ? errs : 'none');
-  // ảnh hội thoại + sổ + ổ khoá (chế độ thường)
+  // cảnh ma (giữ khung hình đậm nhất)
+  for (const [room, kind, name] of [['buong', 'mirror', '09-scare-mirror'], ['gac', 'carpenter', '10-scare-attic']]) {
+    await p.evaluate(([r, k]) => game.peek(r, k), [room, kind]); await p.waitForTimeout(700);
+    await p.screenshot({ path: `${out}/${name}.png` });
+  }
+  // ảnh hội thoại (chế độ thường)
   await p.evaluate(() => { localStorage.clear(); location.reload(); }); await p.waitForTimeout(1200);
   await p.evaluate(() => game.start(false)); await p.waitForTimeout(500); await p.keyboard.press('Space'); await p.waitForTimeout(3000);
   await p.screenshot({ path: out + '/08-intro.png' });

@@ -13,7 +13,7 @@
   const fresh = () => ({ room: 'san', x: 260, flags: {}, inv: ['thu'], t0: Date.now(), played: 0 });
   let busy = false, scene = 'title', sel = null, hover = null, fast = false;
   const P = { x: 260, tx: 260, face: 1, walk: 0, cb: null };
-  let fade = 1, fadeTo = 0, flick = 0, scareImg = null, scareT = 0, dust = [];
+  let fade = 1, fadeTo = 0, flick = 0, scareImg = null, scareT = 0, scareHold = false, dust = [];
   let mouse = { x: -1, y: -1 }, showAll = 0, tPrev = performance.now(), T = 0;
 
   // ---------- canvas fit ----------
@@ -417,15 +417,15 @@
       ctx.fillStyle = `rgba(255,225,180,${p.a * (0.15 + near)})`; ctx.fillRect(p.x, p.y, p.s, p.s); });
   }
   function drawScare() {
-    if (!scareImg) return; scareT += 1 / 60;
+    if (!scareImg) return; if (!scareHold) scareT += 1 / 60;
     const a = Math.min(1, scareT * 1.2) * (scareT > 1.4 ? Math.max(0, 1 - (scareT - 1.4) * 2) : 1);
-    ctx.save(); ctx.globalAlpha = a * 0.55;
-    if (scareImg === 'carpenter') { const im = IMG.ghost_tho; const x = 1560, y = room().floor;
-      if (im) { const h = 400, w = im.width / im.height * h; ctx.filter = 'brightness(.5) contrast(1.2)'; ctx.drawImage(im, x - w / 2, y - h, w, h); }
+    ctx.save(); ctx.globalAlpha = a * 0.5;
+    if (scareImg === 'carpenter') { const im = IMG.ghost_tho; const x = 1620, y = room().floor;
+      if (im) { const h = 330, w = im.width / im.height * h; ctx.filter = 'brightness(.6) contrast(1.1)'; ctx.drawImage(im, x - w / 2, y - h, w, h); }
       else { ctx.fillStyle = '#0d0f10'; ctx.beginPath(); ctx.ellipse(x, y - 330, 24, 30, 0, 0, 7); ctx.fill(); ctx.fillRect(x - 30, y - 300, 60, 300); } }
     if (scareImg === 'mirror') { const s = room().spots.find((q) => q.id === 'guong'); const im = IMG.ghost_ba;
-      ctx.beginPath(); ctx.rect(s.x, s.y, s.w, s.h); ctx.clip();
-      if (im) { const h = s.h * 1.6, w = im.width / im.height * h; ctx.filter = 'brightness(.55) blur(1px)'; ctx.drawImage(im, s.x + s.w / 2 - w / 2, s.y + 20, w, h); }
+      ctx.beginPath(); ctx.ellipse(676, 545, 56, 82, 0, 0, Math.PI * 2); ctx.clip();
+      if (im) { const h = 400, w = im.width / im.height * h; ctx.filter = 'brightness(.7) blur(1.5px)'; ctx.drawImage(im, 668 - w / 2, 478, w, h); }
       else { ctx.fillStyle = '#ddd'; ctx.beginPath(); ctx.ellipse(s.x + s.w / 2, s.y + s.h * 0.4, 30, 38, 0, 0, 7); ctx.fill(); } }
     ctx.restore();
   }
@@ -465,11 +465,10 @@
       const r = room(); const bg = IMG[r.bg];
       if (bg) ctx.drawImage(bg, 0, 0, W, H); else fallbackBg(r);
       if (r.draw) r.draw(G, ctx);
-      drawScare();
       drawPlayer();
       if (fireT > 0 && S.room === 'bep') { fireT += dt; const s = room().spots.find((q) => q.id === 'cho'); const cx = s.x + s.w / 2, cy = s.y + s.h * 0.6;
         for (let i = 0; i < 6; i++) { ctx.fillStyle = `rgba(255,${120 + Math.random() * 100},40,${0.3 + Math.random() * 0.4})`; ctx.beginPath(); ctx.ellipse(cx + (Math.random() - 0.5) * 120, cy - Math.random() * 120, 14 + Math.random() * 20, 30 + Math.random() * 40, 0, 0, 7); ctx.fill(); } }
-      drawDark(); drawDust(dt);
+      drawDark(); drawScare(); drawDust(dt);
       if (fireT > 0 && S.room === 'bep') { ctx.save(); ctx.globalCompositeOperation = 'lighter'; const s = room().spots.find((q) => q.id === 'cho'); const g = ctx.createRadialGradient(s.x + s.w / 2, s.y + s.h * 0.6, 0, s.x + s.w / 2, s.y + s.h * 0.6, 700); g.addColorStop(0, 'rgba(255,120,40,.35)'); g.addColorStop(1, 'rgba(255,80,20,0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); ctx.restore(); }
       if (scene === 'play') drawHotspots();
       flick = Math.max(0, flick - dt * 1.2);
@@ -499,6 +498,7 @@
     async lock(code) { code.forEach((n, i) => { lockState[i] = CUNG.findIndex((c) => c.n === n); }); $('lockOk').click(); await new Promise((r) => setTimeout(r, 30)); while (busy) await new Promise((r) => setTimeout(r, 20)); },
     async beam(n) { $('notches').children[n - 1].click(); await new Promise((r) => setTimeout(r, 30)); while (busy) await new Promise((r) => setTimeout(r, 20)); },
     start: (cont) => startGame(cont), spots: () => spots().map((s) => s.id),
+    peek(room, kind) { $('endCard').classList.remove('on'); scene = 'play'; document.body.dataset.scene = 'play'; $('cine').className = ''; $('reader').classList.remove('on'); $('dlg').classList.remove('on'); S.room = room; P.x = P.tx = ROOMS[room].startX; if (!S.inv.includes('denSang')) S.inv.push('denSang'); scareImg = kind; scareT = 1.0; scareHold = true; },
   };
 
   toTitle(); requestAnimationFrame(frame);
