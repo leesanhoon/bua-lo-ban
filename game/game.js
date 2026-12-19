@@ -344,7 +344,12 @@
     ctx.scale(P.face, 1); ctx.translate(0, -bob);
     if (moving) ctx.rotate(Math.sin(P.walk) * 0.012);
     ctx.filter = 'brightness(.82) saturate(.8)';
-    ctx.drawImage(im, -w / 2, -h, w, h); ctx.filter = 'none';
+    if (S.inv.includes('denSang')) ctx.drawImage(im, -w / 2, -h, w, h);
+    else { // chưa có đèn: che cây đèn trong tay
+      ctx.save(); ctx.beginPath(); ctx.rect(-w, -h * 1.1, w * 2, h * 1.2); ctx.rect(w * 0.5, -h * 0.575, -w * 0.24, h * 0.21); ctx.clip('evenodd');
+      ctx.drawImage(im, -w / 2, -h, w, h); ctx.restore();
+    }
+    ctx.filter = 'none';
     if (S.inv.includes('denSang')) { // ngọn lửa ở bóng đèn trong tay
       const fl = 1 + Math.sin(T * 23) * 0.1 + Math.sin(T * 7.3) * 0.08, lx = LAMP.x * w, ly = -LAMP.y * h;
       ctx.globalCompositeOperation = 'lighter';
@@ -354,7 +359,7 @@
     }
     ctx.restore();
   }
-  const LAMP = { x: 0.3, y: 0.42 }; // vị trí ngọn lửa trên sprite (tỉ lệ từ tâm-ngang, từ chân lên)
+  const LAMP = { x: 0.38, y: 0.46 }; // vị trí ngọn lửa trên sprite (tỉ lệ từ tâm-ngang, từ chân lên)
   function drawPlayerCode() {
     const r = room(), x = P.x, y = r.floor, f = P.face, sw = Math.sin(P.walk) * (Math.abs(P.tx - P.x) > 2 ? 1 : 0);
     const k = 1.0; ctx.save(); ctx.translate(x, y); ctx.scale(f * k, k);

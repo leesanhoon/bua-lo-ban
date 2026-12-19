@@ -13,7 +13,7 @@ button{font-family:inherit;cursor:pointer}
 #title{position:absolute;inset:0;display:none;flex-direction:column;justify-content:center;padding-left:calc(150px*var(--u));gap:calc(56px*var(--u))}
 body[data-scene=title] #title{display:flex}
 .logo small{font-size:calc(24px*var(--u));letter-spacing:.3em;text-transform:uppercase;color:#b2493b;font-weight:600}
-.logo h1{font-size:calc(150px*var(--u));font-weight:800;line-height:1.05;color:#efe2c8;text-shadow:0 0 calc(40px*var(--u)) rgba(178,40,30,.45),0 calc(6px*var(--u)) 0 #2a0b08;margin:calc(10px*var(--u)) 0 calc(18px*var(--u))}
+.logo h1{font-size:calc(150px*var(--u));font-weight:800;line-height:1.05;color:#efe2c8;text-shadow:0 calc(6px*var(--u)) 0 #2a0b08,0 calc(10px*var(--u)) calc(30px*var(--u)) rgba(0,0,0,.8);margin:calc(10px*var(--u)) 0 calc(18px*var(--u))}
 .logo p{font-size:calc(28px*var(--u));max-width:calc(720px*var(--u));color:#bba98c;line-height:1.5}
 .tbtns{display:flex;gap:calc(20px*var(--u))}
 .tbtns .btn{min-width:calc(240px*var(--u))}
