@@ -2,3 +2,5 @@ design/raw/*.png
 design/raw/*.log
 evidence/
 node_modules/
+build/
+godot/.godot/
