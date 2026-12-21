@@ -19,17 +19,18 @@
   <canvas id="cv"></canvas>
 
   <div id="title">
-    <div class="logo"><small>Chương 1 · Món đầu tiên</small><h1>Bùa Lỗ Ban</h1><p>Game kinh dị giải đố. Đêm rằm tháng Bảy, một ngôi nhà rường, bảy lá bùa của người thợ mộc.</p></div>
+    <div class="logo"><small>Trọn bộ 7 chương · 3 kết thúc</small><h1>Bùa Lỗ Ban</h1><p>Game kinh dị giải đố. Đêm rằm tháng Bảy, một ngôi nhà rường, bảy lá bùa của người thợ mộc.</p></div>
     <div class="tbtns">
       <button id="bCont" class="btn">Chơi tiếp</button>
       <button id="bNew" class="btn primary">Bắt đầu</button>
     </div>
-    <div class="twarn">Nên đeo tai nghe, chơi trong phòng tối · Truyện hư cấu</div>
+    <div class="twarn">Nên đeo tai nghe, chơi trong phòng tối · Khoảng 60–90 phút · Truyện hư cấu <span id="tEnds"></span></div>
   </div>
 
   <div id="cine"></div>
   <div id="roomName"></div>
   <div id="hint"></div>
+  <div id="goal"></div>
 
   <div id="hud">
     <div id="inv"></div>
@@ -45,31 +46,43 @@
   </div></div>
 
   <div id="lock" class="modal"><div class="mbox">
-    <h2>Ổ khoá rương</h2><p class="sub">Bốn vòng chữ. Chữ khắc giống chữ trên cây thước.</p>
+    <h2 id="lockTitle">Ổ khoá</h2><p class="sub" id="lockSub"></p>
     <div id="wheels"></div>
     <div class="row"><button id="lockX" class="btn">Thôi</button><button id="lockOk" class="btn primary">Mở</button></div>
   </div></div>
 
   <div id="beam" class="modal"><div class="mbox">
-    <h2>Cột cái</h2><p class="sub">Tám vết khắc, đếm từ chân cột (trái) lên. Ấn vào vết nào?</p>
+    <h2 id="beamTitle">Đo bằng thước</h2><p class="sub" id="beamSub"></p>
     <div class="beamwood"><div id="notches"></div></div>
     <div class="row"><button id="beamX" class="btn">Thôi</button></div>
   </div></div>
 
   <div id="menu" class="modal"><div class="mbox small">
     <h2>Tạm dừng</h2>
+    <p id="menuGoal" class="goaltxt"></p>
     <button id="mResume" class="btn primary">Chơi tiếp</button>
     <button id="mute" class="btn">Âm thanh: bật</button>
     <button id="mTitle" class="btn">Về màn hình chính (đã tự lưu)</button>
     <p class="sub">Phím: chuột để đi và xem · Space giữ để thấy chỗ xem được · E xem vật gần nhất · M tắt tiếng · Esc menu</p>
   </div></div>
 
+  <div id="choice" class="modal"><div class="mbox">
+    <small>Chương 7 · Bến sông</small><h2>Mày tới đây làm gì?</h2>
+    <p class="sub" id="choiceHave"></p>
+    <div class="choices">
+      <button class="btn" data-end="bay">Bẻ cây thước. “Tôi không nợ ông gì hết.”</button>
+      <button class="btn" data-end="o">Quỳ xuống. “Con xin ở lại giữ nhà, hương khói cho thầy.”</button>
+      <button class="btn primary" data-end="tra">Trả lại những gì nhà con còn nợ.</button>
+    </div>
+    <div class="row"><button id="choiceX" class="btn">Chưa, để tôi chuẩn bị thêm</button></div>
+  </div></div>
+
   <div id="endCard" class="modal"><div class="mbox">
-    <small>Hết chương 1</small><h2>Còn sáu.</h2>
-    <p>Thầy Sáu đã yểm bảy món trong ngôi nhà này. Minh mới tìm được một.</p>
+    <small id="endTag"></small><h2 id="endH"></h2>
+    <p id="endText"></p>
     <p class="sub" id="endStats"></p>
-    <p class="sub">Chương 2 đang được viết.</p>
-    <button id="endTitle" class="btn primary">Về màn hình chính</button>
+    <p class="sub" id="endHint"></p>
+    <div class="row"><button id="endRetry" class="btn">Chọn lại ở bến sông</button><button id="endTitle" class="btn primary">Về màn hình chính</button></div>
   </div></div>
 </div>
 <script src="audio.js?v=__V__"></script>

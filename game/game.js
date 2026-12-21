@@ -4,13 +4,16 @@
   const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
   const $ = (id) => document.getElementById(id);
   const IMG = {};
-  const IMG_LIST = ['san', 'giantho', 'bep', 'buong', 'gac', 'cover', 'ghost_tho', 'ghost_ba', 'minh',
-    'i_den', 'i_chia', 'i_diem', 'i_thuoc', 'i_quantai', 'i_bupbe', 'i_so', 'i_dinh'];
+  const IMG_LIST = ['san', 'giantho', 'bep', 'buong', 'gac', 'kho', 'vuon', 'bensong', 'cover', 'ghost_tho', 'ghost_ba', 'ghost_cha', 'mourners', 'minh',
+    'i_den', 'i_chia', 'i_diem', 'i_thuoc', 'i_quantai', 'i_bupbe', 'i_so', 'i_dinh', 'i_kim', 'i_cuoc', 'i_toc', 'i_coc', 'i_bat', 'i_guong',
+    'i_hinhnhan', 'i_socai', 'i_than', 'i_nhang', 'i_dao', 'i_tien'];
   IMG_LIST.forEach((n) => { const im = new Image(); im.onload = () => { IMG[n] = im; }; im.src = 'img/' + n + '.webp?v=__V__'; });
 
   const SAVE = 'blb_save_v1';
   let S = null; // state lưu được
-  const fresh = () => ({ room: 'san', x: 260, flags: {}, inv: ['thu'], t0: Date.now(), played: 0 });
+  const fresh = () => ({ room: 'san', x: 260, ch: 1, flags: {}, inv: ['thu'], t0: Date.now(), played: 0 });
+  const ENDS_KEY = 'blb_endings';
+  const endsSeen = () => { try { return JSON.parse(localStorage.getItem(ENDS_KEY) || '[]'); } catch (e) { return []; } };
   let busy = false, scene = 'title', sel = null, hover = null, fast = false;
   const P = { x: 260, tx: 260, face: 1, walk: 0, cb: null };
   let fade = 1, fadeTo = 0, flick = 0, scareImg = null, scareT = 0, scareHold = false, dust = [];
@@ -77,7 +80,7 @@
     });
   }
   function glyph(id) {
-    const g = { thu: '✉', den: '🜂', denSang: '🜂', diem: '▮', chiaCua: '⚿', chiaGac: '⚿', so: '▤', thuoc: '═', thang: '☷', anh: '▣', quanTai: '⚰' };
+    const g = { thu: '✉', den: '🜂', denSang: '🜂', diem: '▮', chiaCua: '⚿', chiaGac: '⚿', so: '▤', thuoc: '═', anh: '▣', quanTai: '⚰', gao: '⁂', doNghe: '⚒', denGiay: '❀', batGao: '◡' };
     return g[id] || '•';
   }
   async function clickItem(id) {
@@ -86,30 +89,39 @@
     if (sel && sel !== id) { // ghép đồ
       const pair = [sel, id].sort().join('+'); sel = null; renderInv();
       if (pair === 'den+diem') return run(lightLamp);
+      if (pair === 'bat+gao') return run(fillBowl);
       return run(() => say(['Minh', 'Hai thứ này không dùng chung được.']));
     }
     if (id === 'den' && S.inv.includes('diem')) return run(lightLamp);
-    if (id === 'thu') return openReader('thu');
-    if (id === 'so') return openReader('so');
-    if (id === 'thuoc') return openReader('thuoc');
-    if (id === 'anh') return openReader('anh');
+    if (id === 'thu') { openReader('thu'); return; }
+    if (id === 'so') { openReader('so'); return; }
+    if (id === 'thuoc') { openReader('thuoc'); return; }
+    if (id === 'anh') { openReader('anh'); return; }
+    if (id === 'socai') { openReader('socai'); return; }
+    if (id === 'gao' && S.inv.includes('bat')) return run(fillBowl);
     sel = sel === id ? null : id; renderInv();
     hint(sel ? `Đang cầm: ${ITEMS[id].name}. Bấm vào vật cần dùng (chuột phải để bỏ).` : '');
   }
   async function lightLamp() {
     SFX.play('match'); await sleep(500);
-    G.drop('den'); G.give('denSang'); G.set('den_sang'); flick = 1;
+    G.drop('den'); G.give('denSang'); G.set('den_sang'); flick = 1; SFX.setLamp(true);
     await say(['Minh', 'Quẹt que diêm thứ hai mới cháy. Bấc bén lửa.'], ['Minh', 'Vòng sáng nhỏ quá. Phần còn lại của căn nhà như dày thêm.']);
+  }
+  async function fillBowl() {
+    G.drop('bat'); G.drop('gao'); G.give('batGao'); SFX.play('bowl');
+    await say(['Minh', 'Tôi lật ngửa cái bát, đổ gạo vào cho đầy.'], ['Minh', 'Bát úp thì nhà có người chết. Bát ngửa thì nhà còn người ăn cơm. Phải dâng lên bàn thờ.']);
   }
   let hintT = null;
   function hint(t, ms = 0) { const h = $('hint'); h.textContent = t; h.classList.toggle('on', !!t); clearTimeout(hintT); if (ms && t) hintT = setTimeout(() => h.classList.remove('on'), ms); }
 
   // ---------- readers ----------
-  let readerPage = 0, readerKind = null;
-  function openReader(kind) {
-    readerKind = kind; readerPage = 0; $('reader').classList.add('on'); drawReader();
+  let readerPage = 0, readerKind = null, readerArg = null, readerSide = 0, readerDone = null;
+  function openReader(kind, arg) {
+    readerKind = kind; readerArg = arg; readerPage = 0; readerSide = kind === 'thuoc' && S.ch >= 2 ? 1 : 0; $('reader').classList.add('on'); drawReader();
     if (kind === 'so' && !S.flags.read_so) { S.flags.read_so = 1; save(); }
     if (kind === 'thuoc' && !S.flags.read_thuoc) { S.flags.read_thuoc = 1; save(); }
+    if (fast) { log('READ ' + kind); $('reader').classList.remove('on'); return Promise.resolve(); }
+    return new Promise((r) => { readerDone = r; });
   }
   function drawReader() {
     const body = $('readerBody'), nav = $('readerNav'); nav.style.display = 'none';
@@ -120,24 +132,40 @@
       body.innerHTML = `<div class="paper book"><div class="pg">Trang ${readerPage + 1}/${NOTEBOOK.length}</div><p>${NOTEBOOK[readerPage]}</p></div>`;
       $('rPrev').disabled = readerPage === 0; $('rNext').disabled = readerPage === NOTEBOOK.length - 1;
     } else if (readerKind === 'thuoc') {
-      body.innerHTML = `<div class="ruler-view"><div class="cap">Thước Lỗ Ban của thầy Sáu, đọc từ đầu thước (trái) sang:</div><div class="ruler">${CUNG.map((c, i) => `<div class="cung ${c.good ? 'good' : 'bad'}"><b>${i + 1}</b><span>${c.n}</span></div>`).join('')}</div><div class="cap small">Chữ đỏ là cung tốt, chữ đen là cung xấu.</div></div>`;
+      if (S.ch >= 2) { nav.style.display = 'flex'; $('rPrev').disabled = readerSide === 0; $('rNext').disabled = readerSide === 1; $('rPrev').textContent = '◀ Mặt trước'; $('rNext').textContent = 'Mặt sau ▶'; }
+      if (readerSide === 0) body.innerHTML = `<div class="ruler-view"><div class="cap">Thước Lỗ Ban của thầy Sáu. Đầu thước bên trái, đuôi thước bên phải:</div><div class="ruler">${CUNG.map((c, i) => `<div class="cung ${c.good ? 'good' : 'bad'}"><b>${i + 1}</b><span>${c.n}</span></div>`).join('')}</div><div class="cap small">Chữ đỏ là cung tốt, chữ đen là cung xấu.</div></div>`;
+      else body.innerHTML = `<div class="ruler-back"><div class="cap">Mặt sau cây thước, khắc bằng mũi đục:</div>${RIDDLES.map((r, i) => `<p class="${i < S.ch - 1 ? 'burnt' : ''}">${r}</p>`).join('')}<div class="cap small">Mỗi món huỷ xong, một dòng cháy đen.</div></div>`;
+    } else if (readerKind === 'socai') {
+      nav.style.display = 'flex';
+      body.innerHTML = `<div class="paper book ledger"><div class="pg">Sổ cái của ông · ${readerPage + 1}/${LEDGER.length}</div><p>${LEDGER[readerPage]}</p></div>`;
+      $('rPrev').disabled = readerPage === 0; $('rNext').disabled = readerPage === LEDGER.length - 1;
+    } else if (readerKind === 'guong') {
+      body.innerHTML = `<div class="mirror-text"><p>BÀ NẰM TRÊN TÓC NGƯỜI TA</p><p>NĂM MƯƠI NĂM</p><p class="s">— chữ viết ngược bằng muội đèn, bên dưới có dấu năm ngón tay ướt</p></div>`;
+    } else if (readerKind === 'bia') {
+      const [nm, yrs, age] = TOMBS[readerArg].split(' · ');
+      body.innerHTML = `<div class="tomb"><div class="tt">${nm}</div><div>${yrs}</div><div class="ta">${age}</div></div>`;
     } else if (readerKind === 'anh') {
       body.innerHTML = `<div class="photo"><div class="ph"><div class="man a"></div><div class="man b"></div><div class="scratch"></div></div><p>Ông nội và thầy Sáu, năm 1946. Mặt thầy Sáu bị cào nát.</p></div>`;
     }
   }
-  $('rPrev').onclick = (e) => { e.stopPropagation(); if (readerPage > 0) { readerPage--; SFX.play('page'); drawReader(); } };
-  $('rNext').onclick = (e) => { e.stopPropagation(); if (readerPage < NOTEBOOK.length - 1) { readerPage++; SFX.play('page'); drawReader(); } };
-  $('rClose').onclick = (e) => { e.stopPropagation(); $('reader').classList.remove('on'); };
+  const pages = () => (readerKind === 'socai' ? LEDGER.length : NOTEBOOK.length);
+  $('rPrev').onclick = (e) => { e.stopPropagation(); if (readerKind === 'thuoc') { readerSide = 0; SFX.play('page'); return drawReader(); } if (readerPage > 0) { readerPage--; SFX.play('page'); drawReader(); } };
+  $('rNext').onclick = (e) => { e.stopPropagation(); if (readerKind === 'thuoc') { readerSide = 1; SFX.play('page'); return drawReader(); } if (readerPage < pages() - 1) { readerPage++; SFX.play('page'); drawReader(); } };
+  function closeReader() { $('reader').classList.remove('on'); $('rPrev').textContent = '◀ Trang trước'; $('rNext').textContent = 'Trang sau ▶'; if (readerDone) { const r = readerDone; readerDone = null; r(); } }
+  $('rClose').onclick = (e) => { e.stopPropagation(); closeReader(); };
 
-  // ---------- lock puzzle (rương 4 vòng chữ) ----------
-  const lockState = [0, 0, 0, 0];
-  function openLock() {
+  // ---------- ổ khoá vòng xoay (rương chữ, khoá số) ----------
+  let wheelCfg = null, wheelState = [];
+  function openWheels(cfg) {
+    wheelCfg = cfg; wheelState = cfg.code.map(() => 0);
+    $('lockTitle').textContent = cfg.title; $('lockSub').textContent = cfg.sub;
     $('lock').classList.add('on');
     const wheels = $('wheels'); wheels.innerHTML = '';
-    lockState.forEach((v, i) => {
+    wheelState.forEach((v, i) => {
       const w = document.createElement('div'); w.className = 'wheel';
-      w.innerHTML = `<button class="up" aria-label="Lên">▲</button><div class="val">${CUNG[v].n}</div><button class="dn" aria-label="Xuống">▼</button>`;
-      const set = (d) => { lockState[i] = (lockState[i] + d + 8) % 8; w.querySelector('.val').textContent = CUNG[lockState[i]].n; SFX.play('page'); };
+      w.innerHTML = `<button class="up" aria-label="Lên">▲</button><div class="val">${cfg.values[v]}</div><button class="dn" aria-label="Xuống">▼</button>`;
+      const n = cfg.values.length;
+      const set = (d) => { wheelState[i] = (wheelState[i] + d + n) % n; w.querySelector('.val').textContent = cfg.values[wheelState[i]]; SFX.play('page'); };
       w.querySelector('.up').onclick = (e) => { e.stopPropagation(); set(-1); };
       w.querySelector('.dn').onclick = (e) => { e.stopPropagation(); set(1); };
       wheels.appendChild(w);
@@ -145,26 +173,51 @@
   }
   $('lockOk').onclick = (e) => {
     e.stopPropagation();
-    if (lockState.every((v, i) => CUNG[v].n === CHEST_CODE[i])) { $('lock').classList.remove('on'); run(() => ROOMS.buong.onChest(G)); }
+    if (wheelState.every((v, i) => v === wheelCfg.code[i])) { $('lock').classList.remove('on'); const ok = wheelCfg.ok; run(() => ok(G)); }
     else { SFX.play('locked'); $('lock').classList.add('shake'); setTimeout(() => $('lock').classList.remove('shake'), 400); }
   };
   $('lockX').onclick = (e) => { e.stopPropagation(); $('lock').classList.remove('on'); };
 
-  // ---------- beam puzzle (đo xà) ----------
-  function openBeam() {
+  // ---------- đo bằng thước (8 vết khắc) ----------
+  function openBeam(cfg) {
+    $('beamTitle').textContent = cfg.title; $('beamSub').textContent = cfg.sub;
     $('beam').classList.add('on');
     const row = $('notches'); row.innerHTML = '';
     for (let i = 0; i < 8; i++) {
       const b = document.createElement('button'); b.className = 'notch'; b.textContent = i + 1;
-      b.onclick = (e) => { e.stopPropagation(); $('beam').classList.remove('on'); if (CUNG[i].n === 'Kiếp') run(() => ROOMS.gac.onBeam(G)); else run(() => ROOMS.gac.onBeamWrong(G)); };
+      b.onclick = (e) => { e.stopPropagation(); $('beam').classList.remove('on'); run(() => (i === cfg.answer ? cfg.ok(G) : cfg.wrong(G))); };
       row.appendChild(b);
     }
   }
   $('beamX').onclick = (e) => { e.stopPropagation(); $('beam').classList.remove('on'); };
 
+  // ---------- lựa chọn cuối (bến sông) ----------
+  function openChoice() {
+    const need = ['tien', 'doNghe', 'nhang', 'denGiay'];
+    const have = need.filter((k) => S.inv.includes(k)).length;
+    $('choiceHave').textContent = `Đồ mang theo để trả nợ: ${have}/4`;
+    $('choice').classList.add('on');
+  }
+  document.querySelectorAll('#choice [data-end]').forEach((b) => b.onclick = (e) => {
+    e.stopPropagation(); const k = b.dataset.end; $('choice').classList.remove('on');
+    if (k === 'tra') {
+      const miss = [['tien', 'tiền công bà để dành (dưới đáy rương của bà)'], ['doNghe', 'bộ đồ nghề ông giữ lại (nhà kho)'], ['nhang', 'ba nén nhang (bàn thờ Thiên)'], ['denGiay', 'một ngọn đèn cho hai mẹ con (xuồng ở bến)']].filter(([id]) => !S.inv.includes(id));
+      if (miss.length) return run(() => say(['Minh', 'Tôi chưa có gì để trả. Còn thiếu: ' + miss.map((m) => m[1]).join('; ') + '.']));
+    }
+    run(() => finalEnding(k));
+  });
+  $('choiceX').onclick = (e) => { e.stopPropagation(); $('choice').classList.remove('on'); };
+
   // ---------- G: API cho kịch bản ----------
   const G = {
-    flag: (k) => !!S.flags[k], set: (k) => { S.flags[k] = 1; },
+    flag: (k) => !!S.flags[k], set: (k) => { S.flags[k] = 1; }, ch: () => S.ch || 1,
+    chapter: async (n) => {
+      S.ch = n; save(); const c = CHAPTERS[n];
+      await sleep(600); await cine([`Chương ${n}`, c.name]); setGoal(true);
+      if (c.start) await c.start(G);
+    },
+    read: (kind, arg) => openReader(kind, arg), openWheels, openChoice, burn: () => { fireT = 1; SFX.play('fire'); setTimeout(() => { fireT = 0; }, 6000); },
+    drawKnife,
     has: (id) => S.inv.includes(id),
     give: (id) => { if (!S.inv.includes(id)) S.inv.push(id); SFX.play('pickup'); renderInv(); hint('Nhận: ' + ITEMS[id].name, 2200); },
     drop: (id) => { S.inv = S.inv.filter((x) => x !== id); if (sel === id) sel = null; renderInv(); },
@@ -172,15 +225,15 @@
     go: async (r, x) => {
       fadeTo = 1; await sleep(450);
       S.room = r; P.x = P.tx = x; P.cb = null; sel = null; renderInv(); hint('');
-      SFX.setAmb(ROOMS[r].amb); $('roomName').textContent = ROOMS[r].name; $('roomName').classList.add('on');
+      SFX.setAmb(ROOMS[r].amb); $('roomName').textContent = ROOMS[r].name; $('roomName').classList.add('on'); save();
       setTimeout(() => $('roomName').classList.remove('on'), 2200);
       fadeTo = 0; await sleep(350);
       if (ROOMS[r].onEnter) await ROOMS[r].onEnter(G);
     },
     useOn: async (item, spotId) => { const s = room().spots.find((q) => q.id === spotId); if (s && s.use && s.use[item]) await s.use[item](G); },
-    openLock, openBeam,
+    openBeam,
     scare: async (kind) => { scareImg = kind; scareT = 0; SFX.play('drone'); await sleep(fast ? 0 : 2300); scareImg = null; },
-    drawLadder, drawLamp, drawRuler, ending: () => ending(),
+    drawLadder, drawLamp, drawRuler, ending1: () => ending1(),
   };
 
   async function run(fn) {
@@ -220,12 +273,13 @@
   function press(code) {
     SFX.init();
     if (scene === 'title') { if (code === 'Enter' || code === 'Space') startGame(!!localStorage.getItem(SAVE)); return; }
-    if (scene === 'intro' || scene === 'end') { if (code === 'Enter' || code === 'Space' || code === 'Escape') skipCine = true; return; }
+    if (scene === 'intro' || scene === 'end' || $('cine').classList.contains('on')) { if (code === 'Enter' || code === 'Space' || code === 'Escape') skipCine = true; return; }
     if ($('reader').classList.contains('on')) {
-      if (code === 'Escape' || code === 'Enter') $('reader').classList.remove('on');
+      if (code === 'Escape' || code === 'Enter') closeReader();
       if (code === 'ArrowRight') $('rNext').click(); if (code === 'ArrowLeft') $('rPrev').click(); return;
     }
-    if ($('lock').classList.contains('on') || $('beam').classList.contains('on')) { if (code === 'Escape') { $('lock').classList.remove('on'); $('beam').classList.remove('on'); } return; }
+    if ($('lock').classList.contains('on') || $('beam').classList.contains('on') || $('choice').classList.contains('on')) { if (code === 'Escape') { $('lock').classList.remove('on'); $('beam').classList.remove('on'); $('choice').classList.remove('on'); } return; }
+    if ($('endCard').classList.contains('on')) return;
     if ($('dlg').classList.contains('on')) { if (code === 'Enter' || code === 'Space' || code === 'KeyE') advance(); return; }
     if (code === 'KeyM') { $('mute').textContent = SFX.toggle() ? 'Âm thanh: tắt' : 'Âm thanh: bật'; return; }
     if (code === 'Escape') return toggleMenu();
@@ -237,7 +291,13 @@
       if (best && bd < 260) clickWorld({ x: best.x + best.w / 2, y: best.y + best.h / 2 });
     }
   }
-  function toggleMenu(force) { const m = $('menu'); const on = force !== undefined ? force : !m.classList.contains('on'); m.classList.toggle('on', on); }
+  function toggleMenu(force) { const m = $('menu'); const on = force !== undefined ? force : !m.classList.contains('on'); m.classList.toggle('on', on);
+    if (on && S) { const c = CHAPTERS[S.ch || 1]; $('menuGoal').innerHTML = `<b>Chương ${S.ch || 1} · ${c.name}</b><br>${c.goal}`; } }
+  function setGoal(flash) {
+    if (!S) return; const n = S.ch || 1, c = CHAPTERS[n];
+    $('goal').innerHTML = `<b>Chương ${n}/7 · ${c.name}</b>`; $('goal').title = c.goal;
+    if (flash) hint(c.goal, 6000);
+  }
   $('mResume').onclick = (e) => { e.stopPropagation(); toggleMenu(false); };
   $('mute').onclick = (e) => { e.stopPropagation(); $('mute').textContent = SFX.toggle() ? 'Âm thanh: tắt' : 'Âm thanh: bật'; };
   $('mTitle').onclick = (e) => { e.stopPropagation(); toggleMenu(false); save(); toTitle(); };
@@ -248,6 +308,9 @@
   function toTitle() {
     scene = 'title'; document.body.dataset.scene = 'title';
     $('bCont').style.display = localStorage.getItem(SAVE) ? '' : 'none';
+    let sv = null; try { sv = JSON.parse(localStorage.getItem(SAVE) || 'null'); } catch (e) {}
+    $('bCont').textContent = sv ? `Chơi tiếp · Chương ${sv.ch || 1}` : 'Chơi tiếp';
+    const es = endsSeen(); $('tEnds').textContent = es.length ? `Kết thúc đã mở: ${es.length}/3` : '';
   }
   $('bNew').onclick = (e) => { e.stopPropagation(); SFX.init(); startGame(false); };
   $('bCont').onclick = (e) => { e.stopPropagation(); SFX.init(); startGame(true); };
@@ -266,6 +329,7 @@
   async function startGame(cont) {
     let loaded = null; try { loaded = JSON.parse(localStorage.getItem(SAVE) || 'null'); } catch (e) {}
     S = cont && loaded ? loaded : fresh();
+    if (!S.ch) S.ch = S.flags.ch1_done ? 2 : 1;
     if (!cont) localStorage.removeItem(SAVE);
     sel = null; renderInv();
     if (!cont || !loaded) {
@@ -274,26 +338,44 @@
     }
     scene = 'play'; document.body.dataset.scene = 'play';
     P.x = P.tx = S.room_x || ROOMS[S.room].startX; fade = 1; fadeTo = 0;
-    SFX.setAmb(room().amb); $('roomName').textContent = room().name;
+    SFX.setAmb(room().amb); SFX.setLamp(S.inv.includes('denSang')); $('roomName').textContent = room().name; setGoal(!!(cont && loaded));
     if (!cont || !loaded) run(async () => {
       await sleep(400); openReader('thu');
-      await new Promise((r) => { const iv = setInterval(() => { if (!$('reader').classList.contains('on')) { clearInterval(iv); r(); } }, 100); });
+      await new Promise((r) => { const iv = setInterval(() => { if (!$('reader').classList.contains('on')) { clearInterval(iv); closeReader(); r(); } }, 100); });
       await say(['', 'Bấm chuột để đi và xem đồ vật. Giữ phím Cách (Space) để thấy những chỗ có thể xem. Đồ nhặt được nằm ở thanh dưới.']);
       await room().onEnter(G);
     });
   }
-  async function ending() {
-    S.flags.ending = 1; G.drop('quanTai'); SFX.play('match'); await sleep(400); SFX.play('fire');
-    fireT = 1; await sleep(1800);
+  async function ending1() {
+    S.flags.ending = 1; G.drop('quanTai'); SFX.play('match'); await sleep(400); G.burn(); await sleep(1800);
     scene = 'end'; document.body.dataset.scene = 'end';
-    await cine(ENDING.slice(0, 5)); SFX.play('slam');
-    await cine(ENDING.slice(5));
+    await cine(ENDING_CH1.slice(0, 3)); SFX.play('count'); await cine(ENDING_CH1.slice(3, 5)); SFX.play('slam');
+    await cine(ENDING_CH1.slice(5));
+    S.flags.ch1_done = 1; delete S.flags.ending; localStorage.setItem('blb_ch1_done', '1');
+    S.room = 'giantho'; P.x = P.tx = 955; S.room_x = 955; SFX.setAmb('inside'); $('roomName').textContent = ROOMS.giantho.name;
+    scene = 'play'; document.body.dataset.scene = 'play'; fade = 1; fadeTo = 0;
+    await G.chapter(2);
+  }
+  async function finalEnding(k) {
+    const E = ENDINGS[k];
+    if (k === 'bay') { G.drop('thuoc'); SFX.play('wood'); }
+    if (k === 'tra') { ['tien', 'doNghe', 'nhang', 'denGiay'].forEach((i) => G.drop(i)); SFX.play('bell'); }
+    await sleep(600);
+    scene = 'end'; document.body.dataset.scene = 'end';
+    await cine(E.lines, k === 'tra' ? 'dawn' : '');
+    const seen = endsSeen(); if (!seen.includes(k)) seen.push(k); localStorage.setItem(ENDS_KEY, JSON.stringify(seen));
     const mins = Math.max(1, Math.round((Date.now() - S.t0) / 60000));
-    $('endStats').textContent = `Thời gian: ${mins} phút`;
-    S.flags.ch1_done = 1; localStorage.setItem(SAVE, JSON.stringify(S)); localStorage.setItem('blb_ch1_done', '1');
+    $('endTag').textContent = E.tag; $('endH').textContent = E.title; $('endText').textContent = E.text;
+    $('endStats').textContent = `Thời gian: ${mins} phút · Kết thúc đã mở: ${seen.length}/3`;
+    $('endHint').textContent = seen.length < 3 ? 'Còn kết thúc khác. Bấm “Chọn lại” để quay về bến sông, trước lúc quyết định.' : 'Bạn đã mở cả ba kết thúc. Cảm ơn đã chơi.';
+    S.flags.finished = 1;
+    if (k === 'bay') G.give('thuoc');
+    if (k === 'tra') ['tien', 'doNghe', 'nhang', 'denGiay'].forEach((i) => G.give(i));
+    localStorage.setItem(SAVE, JSON.stringify(S));
     $('endCard').classList.add('on');
   }
-  $('endTitle').onclick = (e) => { e.stopPropagation(); $('endCard').classList.remove('on'); localStorage.removeItem(SAVE); toTitle(); };
+  $('endTitle').onclick = (e) => { e.stopPropagation(); $('endCard').classList.remove('on'); toTitle(); };
+  $('endRetry').onclick = (e) => { e.stopPropagation(); $('endCard').classList.remove('on'); $('cine').className = ''; scene = 'play'; document.body.dataset.scene = 'play'; P.x = P.tx = 560; fade = 1; fadeTo = 0; SFX.setAmb('river'); hint('Bến sông. Ra cuối cầu ván để chọn lại.', 4000); };
   let fireT = 0;
 
   // ---------- drawing ----------
@@ -324,14 +406,21 @@
     c.strokeStyle = '#2a2219'; c.lineWidth = 2; c.beginPath(); c.moveTo(w / 2, 0); c.lineTo(w / 2, -18); c.stroke();
     c.restore();
   }
+  function drawKnife(c, x, y) { // dao phay treo vách
+    c.save(); c.translate(x, y); c.rotate(0.08);
+    c.fillStyle = '#3a2a1a'; c.fillRect(-7, 0, 14, 48);
+    const g = c.createLinearGradient(-30, 48, 30, 48); g.addColorStop(0, '#6d6d6a'); g.addColorStop(0.6, '#b9b8b0'); g.addColorStop(1, '#55534e');
+    c.fillStyle = g; c.beginPath(); c.moveTo(-26, 48); c.lineTo(26, 48); c.lineTo(30, 130); c.lineTo(-24, 122); c.closePath(); c.fill();
+    c.restore();
+  }
   function fallbackBg(r) {
     const g = ctx.createLinearGradient(0, 0, 0, H);
-    const pal = { san: ['#0b1622', '#1b2a33', '#2a2a24'], giantho: ['#170d08', '#2b1a10', '#1a110b'], bep: ['#120c08', '#24180f', '#16100b'], buong: ['#0f0d10', '#221a1a', '#140f0e'], gac: ['#0b0a0a', '#1d1712', '#120d0a'] }[S.room];
+    const pal = { san: ['#0b1622', '#1b2a33', '#2a2a24'], giantho: ['#170d08', '#2b1a10', '#1a110b'], bep: ['#120c08', '#24180f', '#16100b'], buong: ['#0f0d10', '#221a1a', '#140f0e'], gac: ['#0b0a0a', '#1d1712', '#120d0a'], kho: ['#0d0c0a', '#1f1a13', '#15110c'], vuon: ['#08131a', '#14232a', '#1b2420'], bensong: ['#1c2a38', '#1a2a30', '#0f1a1c'] }[S.room] || ['#111', '#222', '#111'];
     g.addColorStop(0, pal[0]); g.addColorStop(0.75, pal[1]); g.addColorStop(1, pal[2]); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
     ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(0, r.floor, W, H - r.floor);
     spots().forEach((s) => { ctx.fillStyle = s.door ? 'rgba(0,0,0,.55)' : 'rgba(120,90,60,.25)'; ctx.fillRect(s.x, s.y, s.w, s.h); });
   }
-  const PH = { san: 330, giantho: 340, bep: 330, buong: 340, gac: 300 }; // chiều cao nhân vật theo phối cảnh từng phòng
+  const PH = { san: 330, giantho: 340, bep: 330, buong: 340, gac: 300, kho: 330, vuon: 300, bensong: 300 }; // chiều cao nhân vật theo phối cảnh từng phòng
   function drawPlayer() {
     if (IMG.minh) return drawPlayerSprite();
     drawPlayerCode();
@@ -428,6 +517,17 @@
     if (scareImg === 'carpenter') { const im = IMG.ghost_tho; const x = 1620, y = room().floor;
       if (im) { const h = 330, w = im.width / im.height * h; ctx.filter = 'brightness(.6) contrast(1.1)'; ctx.drawImage(im, x - w / 2, y - h, w, h); }
       else { ctx.fillStyle = '#0d0f10'; ctx.beginPath(); ctx.ellipse(x, y - 330, 24, 30, 0, 0, 7); ctx.fill(); ctx.fillRect(x - 30, y - 300, 60, 300); } }
+    if (scareImg === 'carpenter_ben') { const im = IMG.ghost_tho; const x = 330, y = room().floor - 110;
+      ctx.globalAlpha = Math.min(1, scareT * 1.2) * 0.6;
+      if (im) { const h = 300, w = im.width / im.height * h; ctx.filter = 'brightness(.55) contrast(1.1)'; ctx.drawImage(im, x - w / 2, y - h, w, h); } }
+    if (scareImg === 'well') { const im = IMG.ghost_cha; const s = room().spots.find((q) => q.id === 'gieng');
+      const cx = s.x + s.w / 2, cy = s.y + 45;
+      ctx.beginPath(); ctx.ellipse(cx, cy, 135, 44, 0, 0, Math.PI * 2); ctx.clip();
+      ctx.fillStyle = 'rgba(6,14,18,.85)'; ctx.fillRect(cx - 140, cy - 50, 280, 100);
+      if (im) { const h = 700, w = im.width / im.height * h; ctx.filter = 'brightness(1.05) contrast(1.1) blur(.6px)'; ctx.drawImage(im, cx - w / 2, cy - 55, w, h); } }
+    if (scareImg === 'mourners') { const im = IMG.mourners; const t = scareHold ? 1 : scareT;
+      if (im) { const h = 280, w = im.width / im.height * h; ctx.filter = 'brightness(.8)'; ctx.drawImage(im, 760 - t * 220 - w / 2, room().floor - 110 - h, w, h); }
+      else { ctx.fillStyle = '#ddd'; for (let i = 0; i < 4; i++) ctx.fillRect(900 - t * 200 + i * 70, 640, 30, 200); } }
     if (scareImg === 'mirror') { const s = room().spots.find((q) => q.id === 'guong'); const im = IMG.ghost_ba;
       ctx.beginPath(); ctx.ellipse(676, 545, 56, 82, 0, 0, Math.PI * 2); ctx.clip();
       if (im) { const h = 400, w = im.width / im.height * h; ctx.filter = 'brightness(.7) blur(1.5px)'; ctx.drawImage(im, 668 - w / 2, 478, w, h); }
@@ -465,7 +565,7 @@
       // movement
       if (!busy) { const kd = (keys.ArrowRight || keys.KeyD ? 1 : 0) - (keys.ArrowLeft || keys.KeyA ? 1 : 0); if (kd) { P.cb = null; const r = room(); P.tx = Math.max(r.minX, Math.min(r.maxX, P.x + kd * 40)); } }
       const dx = P.tx - P.x, sp = 330 * dt;
-      if (Math.abs(dx) > 2) { P.face = Math.sign(dx); P.x += Math.sign(dx) * Math.min(Math.abs(dx), sp); P.walk += dt * 9; }
+      if (Math.abs(dx) > 2) { P.face = Math.sign(dx); P.x += Math.sign(dx) * Math.min(Math.abs(dx), sp); P.walk += dt * 9; if (scene === 'play') SFX.step(room().step); }
       else { P.x = P.tx; P.walk = 0; if (P.cb) { const c = P.cb; P.cb = null; c(); } }
       const r = room(); const bg = IMG[r.bg];
       if (bg) ctx.drawImage(bg, 0, 0, W, H); else fallbackBg(r);
@@ -499,11 +599,13 @@
       P.x = P.tx = s.wx; clickWorld({ x: s.x + s.w / 2, y: s.y + s.h / 2 });
       await new Promise((r) => setTimeout(r, 30)); while (busy || P.cb) await new Promise((r) => setTimeout(r, 20));
     },
-    async item(id) { await clickItem(id); while (busy) await new Promise((r) => setTimeout(r, 20)); $('reader').classList.remove('on'); },
-    async lock(code) { code.forEach((n, i) => { lockState[i] = CUNG.findIndex((c) => c.n === n); }); $('lockOk').click(); await new Promise((r) => setTimeout(r, 30)); while (busy) await new Promise((r) => setTimeout(r, 20)); },
+    async item(id) { await clickItem(id); while (busy) await new Promise((r) => setTimeout(r, 20)); closeReader(); },
+    async lock(code) { code.forEach((n, i) => { wheelState[i] = CUNG.findIndex((c) => c.n === n); }); $('lockOk').click(); await new Promise((r) => setTimeout(r, 30)); while (busy) await new Promise((r) => setTimeout(r, 20)); },
+    async wheels(code) { code.forEach((v, i) => { wheelState[i] = v; }); $('lockOk').click(); await new Promise((r) => setTimeout(r, 30)); while (busy) await new Promise((r) => setTimeout(r, 20)); },
+    closeReader, openReaderTest: (k) => { const f = fast; fast = false; openReader(k); fast = f; }, choose(k) { document.querySelector(`#choice [data-end="${k}"]`).click(); }, get ch() { return S && S.ch; },
     async beam(n) { $('notches').children[n - 1].click(); await new Promise((r) => setTimeout(r, 30)); while (busy) await new Promise((r) => setTimeout(r, 20)); },
     start: (cont) => startGame(cont), spots: () => spots().map((s) => s.id),
-    peek(room, kind) { $('endCard').classList.remove('on'); scene = 'play'; document.body.dataset.scene = 'play'; $('cine').className = ''; $('reader').classList.remove('on'); $('dlg').classList.remove('on'); S.room = room; P.x = P.tx = ROOMS[room].startX; if (!S.inv.includes('denSang')) S.inv.push('denSang'); scareImg = kind; scareT = 1.0; scareHold = true; },
+    peek(room, kind) { $('endCard').classList.remove('on'); scene = 'play'; document.body.dataset.scene = 'play'; $('cine').className = ''; closeReader(); $('dlg').classList.remove('on'); S.room = room; P.x = P.tx = ROOMS[room].startX; if (!S.inv.includes('denSang')) S.inv.push('denSang'); scareImg = kind; scareT = 1.0; scareHold = true; },
   };
 
   toTitle(); requestAnimationFrame(frame);
