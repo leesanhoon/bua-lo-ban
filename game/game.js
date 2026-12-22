@@ -4,7 +4,7 @@
   const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
   const $ = (id) => document.getElementById(id);
   const IMG = {};
-  const IMG_LIST = ['san', 'giantho', 'bep', 'buong', 'gac', 'kho', 'vuon', 'bensong', 'cover', 'ghost_tho', 'ghost_ba', 'ghost_cha', 'mourners', 'minh',
+  const IMG_LIST = ['san', 'giantho', 'bep', 'buong', 'gac', 'kho', 'vuon', 'bensong', 'cover', 'ghost_tho', 'ghost_ba', 'ghost_cha', 'mourners', 'minh', 'minh_crouch', 'por_minh',
     'i_den', 'i_chia', 'i_diem', 'i_thuoc', 'i_quantai', 'i_bupbe', 'i_so', 'i_dinh', 'i_kim', 'i_cuoc', 'i_toc', 'i_coc', 'i_bat', 'i_guong',
     'i_hinhnhan', 'i_socai', 'i_than', 'i_nhang', 'i_dao', 'i_tien'];
   IMG_LIST.forEach((n) => { const im = new Image(); im.onload = () => { IMG[n] = im; }; im.src = 'img/' + n + '.webp?v=__V__'; });
@@ -45,6 +45,7 @@
       if (fast) { log(who + ': ' + text); continue; }
       $('dlgWho').textContent = who || '';
       $('dlg').classList.toggle('narr', !who);
+      $('dlg').classList.toggle('por', who === 'Minh' && !!IMG.por_minh);
       $('dlgText').textContent = '';
       $('dlg').classList.add('on');
       await typewrite($('dlgText'), text);
@@ -219,7 +220,7 @@
     read: (kind, arg) => openReader(kind, arg), openWheels, openChoice, burn: () => { fireT = 1; SFX.play('fire'); setTimeout(() => { fireT = 0; }, 6000); },
     drawKnife,
     has: (id) => S.inv.includes(id),
-    give: (id) => { if (!S.inv.includes(id)) S.inv.push(id); SFX.play('pickup'); renderInv(); hint('Nhận: ' + ITEMS[id].name, 2200); },
+    give: (id) => { if (!S.inv.includes(id)) S.inv.push(id); P.crouch = 0.7; SFX.play('pickup'); renderInv(); hint('Nhận: ' + ITEMS[id].name, 2200); },
     drop: (id) => { S.inv = S.inv.filter((x) => x !== id); if (sel === id) sel = null; renderInv(); },
     say, wait: sleep, sfx: (n) => SFX.play(n), flicker: () => { flick = 1; },
     go: async (r, x) => {
@@ -362,7 +363,7 @@
     if (k === 'tra') { ['tien', 'doNghe', 'nhang', 'denGiay'].forEach((i) => G.drop(i)); SFX.play('bell'); }
     await sleep(600);
     scene = 'end'; document.body.dataset.scene = 'end';
-    await cine(E.lines, k === 'tra' ? 'dawn' : '');
+    await cine(E.lines, 'endimg end-' + k);
     const seen = endsSeen(); if (!seen.includes(k)) seen.push(k); localStorage.setItem(ENDS_KEY, JSON.stringify(seen));
     const mins = Math.max(1, Math.round((Date.now() - S.t0) / 60000));
     $('endTag').textContent = E.tag; $('endH').textContent = E.title; $('endText').textContent = E.text;
@@ -372,7 +373,7 @@
     if (k === 'bay') G.give('thuoc');
     if (k === 'tra') ['tien', 'doNghe', 'nhang', 'denGiay'].forEach((i) => G.give(i));
     localStorage.setItem(SAVE, JSON.stringify(S));
-    $('endCard').classList.add('on');
+    $('endCard').className = 'modal on end-' + k;
   }
   $('endTitle').onclick = (e) => { e.stopPropagation(); $('endCard').classList.remove('on'); toTitle(); };
   $('endRetry').onclick = (e) => { e.stopPropagation(); $('endCard').classList.remove('on'); $('cine').className = ''; scene = 'play'; document.body.dataset.scene = 'play'; P.x = P.tx = 560; fade = 1; fadeTo = 0; SFX.setAmb('river'); hint('Bến sông. Ra cuối cầu ván để chọn lại.', 4000); };
@@ -425,22 +426,56 @@
     if (IMG.minh) return drawPlayerSprite();
     drawPlayerCode();
   }
-  function drawPlayerSprite() {
-    const r = room(), im = IMG.minh, h = PH[S.room] || 330, w = im.width / im.height * h;
-    const moving = Math.abs(P.tx - P.x) > 2, bob = moving ? Math.abs(Math.sin(P.walk)) * 6 : Math.sin(T * 1.6) * 1.2;
-    ctx.save(); ctx.translate(P.x, r.floor);
-    ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.beginPath(); ctx.ellipse(0, 0, w * 0.42, 12, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.scale(P.face, 1); ctx.translate(0, -bob);
-    if (moving) ctx.rotate(Math.sin(P.walk) * 0.012);
-    ctx.filter = 'brightness(.82) saturate(.8)';
-    if (S.inv.includes('denSang')) ctx.drawImage(im, -w / 2, -h, w, h);
-    else { // chưa có đèn: che cây đèn trong tay
-      ctx.save(); ctx.beginPath(); ctx.rect(-w, -h * 1.1, w * 2, h * 1.2); ctx.rect(w * 0.5, -h * 0.575, -w * 0.24, h * 0.21); ctx.clip('evenodd');
-      ctx.drawImage(im, -w / 2, -h, w, h); ctx.restore();
+  // Nhân vật vẽ ra canvas phụ theo toạ độ gốc của tranh (295x700): thân đứng yên, hai chân tách ra xoay quanh hông
+  // để có dáng bước; rồi phủ ánh đèn (phía cầm đèn ấm, phía kia tối) để người khớp với nền.
+  const PCV = document.createElement('canvas'), pc = PCV.getContext('2d');
+  const LEG_B = [[0, 440], [121, 440], [121, 455], [126, 500], [128, 640], [105, 668], [110, 720], [0, 720]];
+  const LEG_F = [[121, 440], [300, 440], [300, 720], [110, 720], [105, 668], [128, 640], [126, 500], [121, 455]];
+  const HIP_B = [92, 452], HIP_F = [152, 452];
+  function poly(c, pts) { c.beginPath(); pts.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.closePath(); }
+  function renderMinh(im, sw, lift, lampOn) {
+    const iw = im.width, ih = im.height; if (PCV.width !== iw + 80) { PCV.width = iw + 80; PCV.height = ih + 20; }
+    const ox = 40; pc.setTransform(1, 0, 0, 1, 0, 0); pc.clearRect(0, 0, PCV.width, PCV.height);
+    const leg = (pts, hip, ang, up) => { pc.save(); pc.translate(ox + hip[0], hip[1] - up); pc.rotate(ang); pc.translate(-hip[0], -hip[1]); poly(pc, pts); pc.clip(); pc.drawImage(im, 0, 0); pc.restore(); };
+    // chân sau vẽ trước, chân trước đè lên, thân đè lên cùng (che mối nối ở hông)
+    leg(LEG_B, HIP_B, sw * 0.36, Math.max(0, -sw) * 10);
+    leg(LEG_F, HIP_F, -sw * 0.36, Math.max(0, sw) * 10);
+    pc.save(); pc.translate(ox, 0); pc.beginPath(); pc.rect(-ox, -10, iw + 2 * ox, 468);
+    if (!lampOn) pc.rect(iw, ih * 0.425, -iw * 0.24, ih * 0.21); // chưa có đèn: che cây đèn trong tay
+    pc.clip('evenodd'); pc.drawImage(im, 0, 0); pc.restore();
+    // ánh sáng phủ lên người
+    pc.globalCompositeOperation = 'source-atop';
+    if (lampOn) {
+      const g = pc.createLinearGradient(ox, 0, ox + iw, 0); g.addColorStop(0, 'rgba(6,8,14,.62)'); g.addColorStop(0.55, 'rgba(40,22,10,.12)'); g.addColorStop(1, 'rgba(255,170,80,.22)');
+      pc.fillStyle = g; pc.fillRect(0, 0, PCV.width, PCV.height);
+      const rg = pc.createRadialGradient(ox + iw * 0.88, ih * 0.5, 10, ox + iw * 0.88, ih * 0.5, ih * 0.55); rg.addColorStop(0, 'rgba(255,190,110,.35)'); rg.addColorStop(1, 'rgba(255,150,60,0)');
+      pc.fillStyle = rg; pc.fillRect(0, 0, PCV.width, PCV.height);
+    } else {
+      const g = pc.createLinearGradient(0, 0, 0, ih); g.addColorStop(0, 'rgba(120,150,190,.18)'); g.addColorStop(0.5, 'rgba(10,14,24,.35)'); g.addColorStop(1, 'rgba(4,6,10,.6)');
+      pc.fillStyle = g; pc.fillRect(0, 0, PCV.width, PCV.height);
     }
+    const foot = pc.createLinearGradient(0, ih * 0.82, 0, ih); foot.addColorStop(0, 'rgba(0,0,0,0)'); foot.addColorStop(1, 'rgba(0,0,0,.45)');
+    pc.fillStyle = foot; pc.fillRect(0, ih * 0.82, PCV.width, ih);
+    pc.globalCompositeOperation = 'source-over';
+    return ox;
+  }
+  function drawPlayerSprite() {
+    const r = room(), h = PH[S.room] || 330, lampOn = S.inv.includes('denSang');
+    const crouch = P.crouch > 0 && IMG.minh_crouch;
+    const im = crouch ? IMG.minh_crouch : IMG.minh, k = h / IMG.minh.height, w = im.width * k;
+    const moving = Math.abs(P.tx - P.x) > 2 || P.freeze, sw = moving ? Math.sin(P.walk) : 0;
+    // chân xoè thì người hạ xuống đúng bằng phần chân bị ngắn đi, để bàn chân luôn chạm sàn
+    const drop = 250 * (1 - Math.cos(0.36 * sw)) * k, breath = moving ? 0 : Math.sin(T * 1.7) * 0.007;
+    ctx.save(); ctx.translate(P.x, r.floor);
+    const sg = ctx.createRadialGradient(0, 0, 4, 0, 0, w * 0.6); sg.addColorStop(0, 'rgba(0,0,0,.62)'); sg.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.save(); ctx.scale(1, 0.16); ctx.fillStyle = sg; ctx.beginPath(); ctx.arc(0, 0, w * 0.6, 0, 7); ctx.fill(); ctx.restore();
+    ctx.scale(P.face, 1); ctx.translate(0, drop); ctx.scale(1, 1 + breath);
+    ctx.filter = 'saturate(.85)';
+    if (crouch) { const hh = im.height * k; ctx.drawImage(im, -w / 2, -hh, w, hh); }
+    else { const ox = renderMinh(im, sw, 0, lampOn); ctx.drawImage(PCV, -w / 2 - ox * k, -h, PCV.width * k, PCV.height * k); }
     ctx.filter = 'none';
-    if (S.inv.includes('denSang')) { // ngọn lửa ở bóng đèn trong tay
-      const fl = 1 + Math.sin(T * 23) * 0.1 + Math.sin(T * 7.3) * 0.08, lx = LAMP.x * w, ly = -LAMP.y * h;
+    if (S.inv.includes('denSang') && !crouch) { // ngọn lửa ở bóng đèn trong tay
+      const fl = flame + Math.sin(T * 23) * 0.04, lx = LAMP.x * w, ly = -LAMP.y * h;
       ctx.globalCompositeOperation = 'lighter';
       const g = ctx.createRadialGradient(lx, ly, 0, lx, ly, 40 * fl); g.addColorStop(0, 'rgba(255,200,110,.9)'); g.addColorStop(1, 'rgba(255,150,50,0)');
       ctx.fillStyle = g; ctx.beginPath(); ctx.arc(lx, ly, 40 * fl, 0, 7); ctx.fill();
@@ -484,24 +519,60 @@
     ctx.restore();
   }
   function lampPos() { if (!S) return { x: W * 0.3, y: H * 0.6 }; if (IMG.minh) { const h = PH[S.room] || 330, w = IMG.minh.width / IMG.minh.height * h; return { x: P.x + P.face * LAMP.x * w, y: room().floor - LAMP.y * h }; } return { x: P.x + P.face * 78, y: room().floor - 200 }; }
+  // lửa đèn dầu: nhiễu mượt (không giật ngẫu nhiên từng khung)
+  let flame = 1, flameV = 0;
+  function flameStep(dt) { flameV += ((Math.random() - 0.5) * 2.2 - flameV * 3) * dt * 8; flame += flameV * dt; flame += (1 - flame) * dt * 2.5; flame = Math.max(0.9, Math.min(1.08, flame)); }
   function drawDark() {
     const r = room(); const lamp = S.inv.includes('denSang');
-    let d = r.dark; if (flick > 0) d = Math.min(0.97, d + flick * 0.3 * (Math.random() > 0.5 ? 1 : 0.2));
+    let d = Math.min(0.92, r.dark + 0.02); if (flick > 0) d = Math.min(0.98, d + flick * 0.3 * (Math.random() > 0.5 ? 1 : 0.2));
     const lp = lampPos();
-    const fl = 1 + Math.sin(T * 11) * 0.03 + Math.sin(T * 4.1) * 0.04 - flick * 0.4 * Math.random();
-    // lớp tối
+    const fl = flame - flick * 0.35 * Math.random();
     ctx.save();
-    const rad = (lamp ? 560 : 260) * fl;
-    const g = ctx.createRadialGradient(lp.x, lp.y, 30, lp.x, lp.y, rad);
-    g.addColorStop(0, `rgba(4,3,6,${d * 0.05})`); g.addColorStop(0.45, `rgba(4,3,6,${d * 0.45})`); g.addColorStop(1, `rgba(4,3,6,${d})`);
+    const rad = (lamp ? 680 : 320) * fl;
+    const g = ctx.createRadialGradient(lp.x, lp.y, 20, lp.x, lp.y, rad);
+    g.addColorStop(0, `rgba(3,3,7,${d * 0.02})`); g.addColorStop(0.35, `rgba(3,3,7,${d * 0.2})`); g.addColorStop(0.7, `rgba(3,3,7,${d * 0.62})`); g.addColorStop(1, `rgba(3,3,7,${d * 0.9})`);
     ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    // ánh trăng lạnh phủ phần tối, ấm dần gần đèn
+    ctx.globalCompositeOperation = 'soft-light'; ctx.fillStyle = 'rgba(70,110,160,.3)'; ctx.fillRect(0, 0, W, H);
     if (lamp) { ctx.globalCompositeOperation = 'lighter';
-      const w = ctx.createRadialGradient(lp.x, lp.y, 0, lp.x, lp.y, 420 * fl); w.addColorStop(0, 'rgba(255,170,80,.20)'); w.addColorStop(1, 'rgba(255,140,60,0)');
-      ctx.fillStyle = w; ctx.fillRect(0, 0, W, H); }
+      const w = ctx.createRadialGradient(lp.x, lp.y, 0, lp.x, lp.y, 460 * fl); w.addColorStop(0, `rgba(255,165,75,${0.22 * fl})`); w.addColorStop(0.5, 'rgba(255,130,50,.06)'); w.addColorStop(1, 'rgba(255,120,50,0)');
+      ctx.fillStyle = w; ctx.fillRect(0, 0, W, H);
+      // vũng sáng trên sàn
+      const fy = r.floor + 8; ctx.save(); ctx.translate(lp.x, fy); ctx.scale(1, 0.14);
+      const fg = ctx.createRadialGradient(0, 0, 0, 0, 0, 380 * fl); fg.addColorStop(0, 'rgba(255,170,90,.18)'); fg.addColorStop(1, 'rgba(255,150,70,0)');
+      ctx.fillStyle = fg; ctx.beginPath(); ctx.arc(0, 0, 380 * fl, 0, 7); ctx.fill(); ctx.restore(); }
     ctx.restore();
     // vignette
-    const v = ctx.createRadialGradient(W / 2, H / 2, H * 0.35, W / 2, H / 2, H * 0.95); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.65)');
+    const v = ctx.createRadialGradient(W / 2, H / 2, H * 0.35, W / 2, H / 2, H * 0.95); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.6)');
     ctx.fillStyle = v; ctx.fillRect(0, 0, W, H);
+  }
+  // sương thấp trôi ngang (ngoài trời dày, trong nhà mỏng như khói bụi)
+  const FOGC = document.createElement('canvas'); FOGC.width = 1024; FOGC.height = 256;
+  (() => { const f = FOGC.getContext('2d'); for (let i = 0; i < 90; i++) { const x = Math.random() * 1024, y = 60 + Math.random() * 150, rr = 40 + Math.random() * 110;
+    for (const dx of [-1024, 0, 1024]) { const g = f.createRadialGradient(x + dx, y, 0, x + dx, y, rr); g.addColorStop(0, 'rgba(190,200,210,.10)'); g.addColorStop(1, 'rgba(190,200,210,0)'); f.fillStyle = g; f.fillRect(x + dx - rr, y - rr, rr * 2, rr * 2); } } })();
+  const FOG = { san: 0.9, vuon: 1, bensong: 1, giantho: 0.25, bep: 0.45, buong: 0.25, gac: 0.35, kho: 0.3 };
+  function drawFog(front) {
+    const a = (FOG[S.room] || 0) * (front ? (S.room === 'san' || S.room === 'vuon' || S.room === 'bensong' ? 0.35 : 0) : 1); if (!a) return; const r = room();
+    ctx.save(); ctx.globalAlpha = a;
+    for (const [sp, y, sc] of (front ? [[30, r.floor - 120, 1.2]] : [[14, r.floor - 300, 1.6], [26, r.floor - 170, 1.25]])) {
+      const w = 1024 * sc, off = -((T * sp) % w);
+      for (let x = off; x < W; x += w) ctx.drawImage(FOGC, x, y, w, 256 * sc);
+    }
+    ctx.restore();
+  }
+  // mặt sông gợn và ánh trăng lấp lánh (bến sông)
+  function drawWater() {
+    if (S.room !== 'bensong') return;
+    ctx.save(); ctx.beginPath(); ctx.rect(0, 585, W, 220); ctx.clip();
+    for (let i = 0; i < 46; i++) {
+      const y = 590 + (i * 37 % 200), x = ((i * 211 + T * (12 + i % 5 * 4)) % (W + 300)) - 150, len = 40 + (i * 53 % 120);
+      const a = 0.05 + 0.05 * Math.sin(T * 1.3 + i);
+      ctx.strokeStyle = `rgba(190,210,220,${a})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + len, y + Math.sin(T + i) * 1.5); ctx.stroke();
+    }
+    // vệt trăng dưới nước (trăng ở x≈1230)
+    for (let i = 0; i < 14; i++) { const y = 600 + i * 14, w = 30 + i * 5 + Math.sin(T * 2 + i * 1.7) * 14;
+      ctx.fillStyle = `rgba(220,230,220,${0.1 - i * 0.005})`; ctx.fillRect(1230 - w / 2 + Math.sin(T * 1.5 + i) * 8, y, w, 2); }
+    ctx.restore();
   }
   function drawDust(dt) {
     if (dust.length < 70) dust.push({ x: Math.random() * W, y: Math.random() * H, vx: (Math.random() - 0.5) * 8, vy: -2 - Math.random() * 6, a: Math.random() * 0.5, s: 1 + Math.random() * 2.5 });
@@ -565,12 +636,15 @@
       // movement
       if (!busy) { const kd = (keys.ArrowRight || keys.KeyD ? 1 : 0) - (keys.ArrowLeft || keys.KeyA ? 1 : 0); if (kd) { P.cb = null; const r = room(); P.tx = Math.max(r.minX, Math.min(r.maxX, P.x + kd * 40)); } }
       const dx = P.tx - P.x, sp = 330 * dt;
-      if (Math.abs(dx) > 2) { P.face = Math.sign(dx); P.x += Math.sign(dx) * Math.min(Math.abs(dx), sp); P.walk += dt * 9; if (scene === 'play') SFX.step(room().step); }
+      if (P.freeze) { /* giữ nguyên pha bước để chụp kiểm tra */ }
+      else if (Math.abs(dx) > 2) { P.face = Math.sign(dx); P.x += Math.sign(dx) * Math.min(Math.abs(dx), sp); P.walk += dt * 9; if (scene === 'play') SFX.step(room().step); }
       else { P.x = P.tx; P.walk = 0; if (P.cb) { const c = P.cb; P.cb = null; c(); } }
       const r = room(); const bg = IMG[r.bg];
+      flameStep(dt); P.crouch = Math.max(0, (P.crouch || 0) - dt);
       if (bg) ctx.drawImage(bg, 0, 0, W, H); else fallbackBg(r);
+      drawWater();
       if (r.draw) r.draw(G, ctx);
-      drawPlayer();
+      drawFog(false); drawPlayer(); drawFog(true);
       if (fireT > 0 && S.room === 'bep') { fireT += dt; const s = room().spots.find((q) => q.id === 'cho'); const cx = s.x + s.w / 2, cy = s.y + s.h * 0.6;
         for (let i = 0; i < 6; i++) { ctx.fillStyle = `rgba(255,${120 + Math.random() * 100},40,${0.3 + Math.random() * 0.4})`; ctx.beginPath(); ctx.ellipse(cx + (Math.random() - 0.5) * 120, cy - Math.random() * 120, 14 + Math.random() * 20, 30 + Math.random() * 40, 0, 0, 7); ctx.fill(); } }
       drawDark(); drawScare(); drawDust(dt);
@@ -579,8 +653,12 @@
       flick = Math.max(0, flick - dt * 1.2);
     } else {
       ctx.fillStyle = '#050405'; ctx.fillRect(0, 0, W, H);
-      if (scene === 'title' && IMG.cover) { ctx.globalAlpha = 0.9; ctx.drawImage(IMG.cover, 0, 0, W, H); ctx.globalAlpha = 1;
-        const g = ctx.createLinearGradient(0, 0, W * 0.6, 0); g.addColorStop(0, 'rgba(0,0,0,.85)'); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); }
+      if (scene === 'title' && IMG.cover) { // bìa trôi chậm + sương + vầng sáng trăng thở
+        const z = 1.04 + Math.sin(T * 0.07) * 0.03, cx = W * 0.62 + Math.sin(T * 0.05) * 30;
+        ctx.save(); ctx.translate(cx, H / 2); ctx.scale(z, z); ctx.translate(-cx, -H / 2); ctx.globalAlpha = 0.92; ctx.drawImage(IMG.cover, 0, 0, W, H); ctx.restore(); ctx.globalAlpha = 1;
+        ctx.save(); ctx.globalAlpha = 0.9; const w = 1024 * 1.8; for (const [sp, y] of [[18, H - 420], [32, H - 300]]) { const off = -((T * sp) % w); for (let x = off; x < W; x += w) ctx.drawImage(FOGC, x, y, w, 256 * 1.8); } ctx.restore();
+        const g = ctx.createLinearGradient(0, 0, W * 0.62, 0); g.addColorStop(0, 'rgba(0,0,0,.9)'); g.addColorStop(0.6, 'rgba(0,0,0,.55)'); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+        const v = ctx.createRadialGradient(W * 0.6, H / 2, H * 0.3, W * 0.6, H / 2, H); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.7)'); ctx.fillStyle = v; ctx.fillRect(0, 0, W, H); }
       if (scene === 'title') drawDust(dt);
     }
     fade += (fadeTo - fade) * Math.min(1, dt * 8);
@@ -591,6 +669,8 @@
   // ---------- test hooks ----------
   window.game = {
     get scene() { return scene; }, get state() { return S; }, get busy() { return busy; }, get player() { return P; }, LOG,
+    // kiểm tra dáng: giữ nhân vật ở một pha bước (walk = góc, rad) để chụp ảnh
+    pose(walk) { P.walk = walk; P.tx = P.x + 0.0001 + 3 * P.face; P.freeze = true; },
     set fast(v) { fast = v; }, press,
     // bot: đi tới & tương tác một điểm (đợi xong)
     async act(id, item) {
