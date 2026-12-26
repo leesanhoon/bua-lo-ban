@@ -628,7 +628,7 @@
     const p = mouse; hover = (!busy && p.x >= 0) ? hit(p) : null;
     cv.style.cursor = hover ? 'pointer' : 'default';
     spots().forEach((s) => {
-      const on = showAll || hover === s;
+      const on = showAll || hover === s || (s.always && !busy); // always: lối ra không có cửa trên hình nền
       if (!on) return;
       const cx = s.x + s.w / 2, cy = s.y + s.h / 2;
       const pulse = 0.5 + 0.5 * Math.sin(T * 4);
@@ -636,7 +636,7 @@
       ctx.strokeStyle = `rgba(255,220,160,${0.35 + pulse * 0.4})`; ctx.lineWidth = 2;
       if (s.door) { ctx.fillStyle = 'rgba(255,220,160,.8)'; ctx.font = '600 44px "Be Vietnam Pro", sans-serif'; ctx.textAlign = 'center'; ctx.fillText(s.arrow === 'down' ? '▼' : s.arrow === 'up' ? '▲' : (cx < W / 2 ? '◀' : '▶'), cx, cy); }
       else { ctx.beginPath(); ctx.arc(cx, cy, 10 + pulse * 6, 0, 7); ctx.stroke(); ctx.fillStyle = 'rgba(255,220,160,.9)'; ctx.beginPath(); ctx.arc(cx, cy, 4, 0, 7); ctx.fill(); }
-      if (hover === s || showAll) {
+      if (hover === s || showAll || s.always) {
         ctx.font = '600 30px "Be Vietnam Pro", sans-serif'; ctx.textAlign = 'center';
         const label = (sel ? 'Dùng ' + ITEMS[sel].name.toLowerCase() + ' lên ' + s.name.toLowerCase() : s.name);
         const tw = ctx.measureText(label).width + 36; let ly = Math.max(60, s.y - 30); let lx = Math.min(W - tw / 2 - 10, Math.max(tw / 2 + 10, cx));
@@ -690,7 +690,7 @@
     get scene() { return scene; }, get state() { return S; }, get busy() { return busy; }, get player() { return P; }, LOG,
     // kiểm tra dáng: giữ nhân vật ở một pha bước (walk = góc, rad) để chụp ảnh
     pose(walk) { P.walk = walk; P.tx = P.x + 0.0001 + 3 * P.face; P.freeze = true; },
-    set fast(v) { fast = v; }, press,
+    set fast(v) { fast = v; }, press, W, H, hit, spotList: () => spots(), get wheelCfg() { return wheelCfg; }, // cho tools/real-ui.cjs
     // bot: đi tới & tương tác một điểm (đợi xong)
     async act(id, item) {
       const s = spots().find((q) => q.id === id); if (!s) throw new Error('no spot ' + id + ' in ' + S.room);

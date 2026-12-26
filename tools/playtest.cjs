@@ -7,7 +7,8 @@ fs.mkdirSync(out, { recursive: true });
 const exe = require('child_process').execSync('ls -d ~/.cache/ms-playwright/chromium_headless_shell-*/chrome-*/chrome-headless-shell | tail -1').toString().trim();
 (async () => {
   const b = await chromium.launch({ executablePath: exe, args: ['--no-sandbox', '--autoplay-policy=no-user-gesture-required'] });
-  const p = await b.newPage({ viewport: { width: 1920, height: 1080 } });
+  const touch = process.argv[4] === 'phone';
+  const p = await (await b.newContext(touch ? { viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true } : { viewport: { width: 1920, height: 1080 } })).newPage(); const ui = require('./real-ui.cjs')(p, touch);
   const errs = []; p.on('pageerror', (e) => errs.push(e.message)); p.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); }); p.on('response', (r) => { if (r.status() >= 400) errs.push(r.status() + ' ' + r.url()); });
   await p.goto(url); await p.waitForTimeout(1500);
   await p.screenshot({ path: out + '/01-title.png' });
@@ -25,7 +26,7 @@ const exe = require('child_process').execSync('ls -d ~/.cache/ms-playwright/chro
     ['act', 'xa'], ['beam', 3], ['act', 'xa'], ['beam', 6],
     ['act', 'xuong'], ['act', 'cho'], ['idle'], ['expectCh', 2], ['shot', '07-ch2'],
     // Chương 2: đinh ngược ở ngạch cửa -> kìm ở nhà kho -> giếng
-    ['act', 'ngach'], ['act', 'raSan'], ['act', 'raKho'], ['wheels', [1, 9, 4, 5]], ['act', 'raKho'], ['wheels', [1, 9, 4, 6]], ['act', 'raKho'], ['shot', '11-kho'],
+    ['act', 'ngach'], ['act', 'raSan'], ['act', 'raKho'], ['wheels', [1, 9, 4, 5]], ['close'], ['act', 'raKho'], ['wheels', [1, 9, 4, 6]], ['act', 'raKho'], ['shot', '11-kho'],
     ['act', 'kimVach'], ['act', 'cuocVach'], ['act', 'hop'], ['act', 'raSan2'], ['act', 'cua'], ['act', 'ngach'], ['act', 'raSan'], ['act', 'gieng'], ['idle'], ['expectCh', 3],
     // Chương 3: dao ở bếp -> rạch gối -> đốt tóc trên bàn thờ
     ['act', 'cua'], ['act', 'raBuong'], ['act', 'guong'], ['act', 'giuong'], ['act', 'raGT2'], ['act', 'raBep'], ['act', 'dao'], ['act', 'raGT'], ['act', 'raBuong'], ['act', 'giuong'],
@@ -52,14 +53,15 @@ const exe = require('child_process').execSync('ls -d ~/.cache/ms-playwright/chro
     else if (s[0] === 'wait') await p.waitForFunction(() => { game.closeReader(); return game.scene === 'play' && !game.busy; }, null, { timeout: 15000, polling: 200 });
     else if (s[0] === 'idle') await idle();
     else if (s[0] === 'expectCh') { const c = await p.evaluate(() => game.ch); if (c !== s[1]) throw new Error(`expected chapter ${s[1]}, got ${c}`); }
-    else if (s[0] === 'act') { await idle(); await p.evaluate((id) => game.act(id), s[1]); }
-    else if (s[0] === 'item') await p.evaluate((id) => game.item(id), s[1]);
-    else if (s[0] === 'lockWrong') await p.evaluate(() => game.lock(['Tài', 'Bệnh', 'Quan', 'Bản']));
-    else if (s[0] === 'lock') await p.evaluate(() => game.lock(['Tài', 'Nghĩa', 'Quan', 'Bản']));
-    else if (s[0] === 'wheels') { await p.waitForFunction(() => document.getElementById('lock').classList.contains('on'), null, { timeout: 5000 }); await p.evaluate((c) => game.wheels(c), s[1]); }
-    else if (s[0] === 'beam') { await p.waitForFunction(() => document.getElementById('beam').classList.contains('on'), null, { timeout: 5000 }); await p.evaluate((n) => game.beam(n), s[1]); }
-    else if (s[0] === 'choose') { await p.waitForFunction(() => document.getElementById('choice').classList.contains('on'), null, { timeout: 5000 }); await p.evaluate((k) => game.choose(k), s[1]); }
+    else if (s[0] === 'act') { await idle(); await ui.act(s[1]); }
+    else if (s[0] === 'item') await ui.item(s[1]);
+    else if (s[0] === 'lockWrong') await ui.wheels(await p.evaluate((c) => c.map((x) => game.wheelCfg.values.indexOf(x)), ['Tài', 'Bệnh', 'Quan', 'Bản']));
+    else if (s[0] === 'lock') await ui.wheels(await p.evaluate((c) => c.map((x) => game.wheelCfg.values.indexOf(x)), ['Tài', 'Nghĩa', 'Quan', 'Bản']));
+    else if (s[0] === 'wheels') { await p.waitForFunction(() => document.getElementById('lock').classList.contains('on'), null, { timeout: 5000 }); await ui.wheels(s[1]); }
+    else if (s[0] === 'beam') { await p.waitForFunction(() => document.getElementById('beam').classList.contains('on'), null, { timeout: 5000 }); await ui.beam(s[1]); }
+    else if (s[0] === 'choose') { await p.waitForFunction(() => document.getElementById('choice').classList.contains('on'), null, { timeout: 5000 }); await ui.choose(s[1]); }
     else if (s[0] === 'endcard') { await p.waitForFunction(() => document.getElementById('endCard').classList.contains('on'), null, { timeout: 30000 }); await p.waitForTimeout(300); await p.screenshot({ path: `${out}/${s[1]}.png` }); }
+    else if (s[0] === 'close') await (touch ? p.tap('#lockX') : p.click('#lockX'));
     else if (s[0] === 'retry') await p.click('#endRetry');
     else if (s[0] === 'shot') { await idle(); await p.evaluate(() => { game.fast = false; }); await p.waitForTimeout(900); await p.screenshot({ path: `${out}/${s[1]}.png` }); await p.evaluate(() => { game.fast = true; }); }
     await p.waitForTimeout(60);

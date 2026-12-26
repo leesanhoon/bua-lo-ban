@@ -299,7 +299,7 @@ const ROOMS = {
         } },
       { id: 'raBep', name: 'Ra bếp', x: 120, y: 400, w: 260, h: 500, wx: 250, door: true, act: (G) => G.go('bep', 1650) },
       { id: 'raBuong', name: 'Vào buồng bà', x: 1600, y: 400, w: 170, h: 460, wx: 1690, door: true, act: (G) => G.go('buong', 260) },
-      { id: 'raSan', name: 'Ra sân', x: 860, y: 990, w: 200, h: 80, wx: 960, door: true, arrow: 'down', act: (G) => { G.sfx('door'); return G.go('san', 950); } },
+      { id: 'raSan', name: 'Ra sân', x: 1400, y: 770, w: 240, h: 170, wx: 1520, door: true, always: true, arrow: 'down', act: (G) => { G.sfx('door'); return G.go('san', 950); } },
     ],
   },
 
@@ -571,7 +571,7 @@ const ROOMS = {
         use: { cuoc: async (G) => { if (G.flag('got_coc')) return G.say([ME, 'Để bà yên.']); G.sfx('sigh'); await G.say([ME, 'Không. Không phải bà. Bà mới nằm xuống được bốn mươi chín ngày.']); } } },
       { id: 'tre', name: 'Bụi tre và bàn nhang đá', x: 900, y: 650, w: 160, h: 220, wx: 860,
         act: async (G) => { G.sfx('creak2'); await G.say([ME, 'Tre cọ vào nhau kẽo kẹt. Ông nội từng cấm tôi vào sâu trong đó.'], [ME, 'Giữa hai bụi tre có một bàn nhang đá bể. Không biết ai đặt.']); } },
-      { id: 'raSan3', name: 'Về sân trước', x: 1780, y: 900, w: 140, h: 170, wx: 1740, door: true, arrow: 'down', act: (G) => G.go('san', 200) },
+      { id: 'raSan3', name: 'Về sân trước', x: 1740, y: 885, w: 180, h: 90, wx: 1740, door: true, arrow: 'down', act: (G) => G.go('san', 200) },
       { id: 'raBen', name: 'Ra bến sông', x: 0, y: 760, w: 150, h: 260, wx: 190, door: true,
         cond: (G) => ch(G) >= 7,
         act: (G) => G.go('bensong', 1650) },
