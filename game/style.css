@@ -94,6 +94,9 @@ body[data-scene=play] #hud{display:flex}
 .wheel{display:flex;flex-direction:column;align-items:center;gap:calc(8px*var(--u))}
 .wheel button{width:calc(140px*var(--u));height:calc(56px*var(--u));font-size:calc(24px*var(--u));background:#241a14;color:#d9c4a0;border:calc(2px*var(--u)) solid #4a382a;border-radius:calc(6px*var(--u))}
 .wheel button:hover{border-color:#a8865f}
+#wheels button{cursor:pointer;touch-action:manipulation}
+.wheel.at .val{outline:calc(3px*var(--u)) solid #f3dcae;outline-offset:calc(2px*var(--u))}
+#lockMsg{margin:0;min-height:1.4em;font-size:calc(24px*var(--u));color:#f0a58c}
 .wheel .val{width:calc(140px*var(--u));height:calc(110px*var(--u));display:flex;align-items:center;justify-content:center;font-size:calc(40px*var(--u));font-weight:800;background:linear-gradient(#8c6a3a,#c09a62 50%,#8c6a3a);color:#1f140b;border:calc(3px*var(--u)) solid #3d2a14;border-radius:calc(6px*var(--u))}
 .beamwood{background:linear-gradient(#5a3d22,#3b2614);padding:calc(30px*var(--u)) calc(40px*var(--u));border-radius:calc(6px*var(--u));border:calc(3px*var(--u)) solid #24160a}
 #notches{display:flex;gap:calc(14px*var(--u))}

@@ -164,18 +164,37 @@
     const wheels = $('wheels'); wheels.innerHTML = '';
     wheelState.forEach((v, i) => {
       const w = document.createElement('div'); w.className = 'wheel';
-      w.innerHTML = `<button class="up" aria-label="Lên">▲</button><div class="val">${cfg.values[v]}</div><button class="dn" aria-label="Xuống">▼</button>`;
+      w.innerHTML = `<button class="up" aria-label="Lên">▲</button><button class="val" aria-label="Đổi số">${cfg.values[v]}</button><button class="dn" aria-label="Xuống">▼</button>`;
       const n = cfg.values.length;
-      const set = (d) => { wheelState[i] = (wheelState[i] + d + n) % n; w.querySelector('.val').textContent = cfg.values[wheelState[i]]; SFX.play('page'); };
-      w.querySelector('.up').onclick = (e) => { e.stopPropagation(); set(-1); };
-      w.querySelector('.dn').onclick = (e) => { e.stopPropagation(); set(1); };
+      const set = (d) => { wheelState[i] = (wheelState[i] + d + n) % n; w.querySelector('.val').textContent = cfg.values[wheelState[i]]; SFX.play('page'); $('lockMsg').textContent = ''; pickWheel(i); };
+      w.querySelector('.up').onclick = w.querySelector('.val').onclick = (e) => { e.stopPropagation(); set(1); };
+      w.querySelector('.dn').onclick = (e) => { e.stopPropagation(); set(-1); };
       wheels.appendChild(w);
     });
+    $('lockMsg').textContent = ''; pickWheel(0);
+  }
+  // vòng đang chọn: gõ số trên bàn phím sẽ vào vòng này
+  let wheelAt = 0;
+  function pickWheel(i) { wheelAt = i; [...$('wheels').children].forEach((w, k) => w.classList.toggle('at', k === i)); }
+  function lockKey(e) {
+    const c = e.code, w = $('wheels').children, n = w.length;
+    if (c === 'Enter' || c === 'NumpadEnter') {
+      if (document.activeElement && document.activeElement.closest('#lock .row')) return; // nút Thôi/Mở tự xử lý
+      e.preventDefault(); if (!e.repeat) $('lockOk').click(); return;
+    }
+    const m = /^(?:Digit|Numpad)(\d)$/.exec(c), v = m ? wheelCfg.values.indexOf(m[1]) : -1;
+    if (v >= 0) { const i = wheelAt; wheelState[i] = v; w[i].querySelector('.val').textContent = m[1]; SFX.play('page'); $('lockMsg').textContent = ''; pickWheel((i + 1) % n); }
+    else if (c === 'ArrowUp') w[wheelAt].querySelector('.up').click();
+    else if (c === 'ArrowDown') w[wheelAt].querySelector('.dn').click();
+    else if (c === 'ArrowLeft') pickWheel((wheelAt + n - 1) % n);
+    else if (c === 'ArrowRight') pickWheel((wheelAt + 1) % n);
+    else return;
+    e.preventDefault();
   }
   $('lockOk').onclick = (e) => {
     e.stopPropagation();
     if (wheelState.every((v, i) => v === wheelCfg.code[i])) { $('lock').classList.remove('on'); const ok = wheelCfg.ok; run(() => ok(G)); }
-    else { SFX.play('locked'); $('lock').classList.add('shake'); setTimeout(() => $('lock').classList.remove('shake'), 400); }
+    else { SFX.play('locked'); $('lockMsg').textContent = 'Chưa đúng, thử lại.'; $('lock').classList.add('shake'); setTimeout(() => $('lock').classList.remove('shake'), 400); }
   };
   $('lockX').onclick = (e) => { e.stopPropagation(); $('lock').classList.remove('on'); };
 
@@ -268,7 +287,7 @@
     if ($('dlg').classList.contains('on')) return advance();
     if (e.target === cv) clickWorld(toWorld(e));
   });
-  addEventListener('keydown', (e) => press(e.code));
+  addEventListener('keydown', (e) => { if ($('lock').classList.contains('on')) lockKey(e); press(e.code); });
   addEventListener('keyup', (e) => { if (e.code === 'ArrowLeft' || e.code === 'KeyA' || e.code === 'ArrowRight' || e.code === 'KeyD') keys[e.code] = 0; if (e.code === 'Space') showAll = 0; });
   const keys = {};
   function press(code) {
